@@ -28,6 +28,7 @@ from vllm.distributed.kv_transfer import (
     has_kv_transfer_group,
 )
 from vllm.logger import init_logger
+from vllm.model_executor.model_loader.reload.direct import reloads_directly
 from vllm.model_executor.model_loader.reload.layerwise import max_layer_reload_bytes
 from vllm.multimodal.gpu_ipc_memory import reserve_mm_ipc_gpu_memory
 from vllm.platforms import current_platform
@@ -812,8 +813,8 @@ def _release_for_weight_update(
     fail_if_short: bool,
 ) -> bool:
     """Whether kv_cache was released to fit the update; see the caller."""
-    if not kv_cache.buffer.physical_bytes:
-        # Released by sleep or release_kv_cache_memory(), which also restores it.
+    if not kv_cache.buffer.physical_bytes or reloads_directly(model):
+        # Released by sleep or release_kv_cache_memory(); direct reload needs none.
         return False
     layer_bytes = max_layer_reload_bytes(model)
     needed = WEIGHT_UPDATE_PEAK_LAYER_FACTOR * layer_bytes

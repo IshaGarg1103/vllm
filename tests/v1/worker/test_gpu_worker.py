@@ -1168,6 +1168,24 @@ def test_weight_reload_fails_before_loading_when_a_layer_cannot_fit(
     assert log == []
 
 
+def test_direct_weight_reload_needs_no_room(monkeypatch: pytest.MonkeyPatch):
+    """A direct reload writes into the weights' own storage: no layer is staged."""
+    from vllm.model_executor.model_loader.reload.direct import (
+        record_checkpoint_layout,
+    )
+
+    log: list[str] = []
+    worker = _weight_update_worker(
+        monkeypatch, free_bytes=0, layer_bytes=GiB, reclaimable=True, log=log
+    )
+    model = torch.nn.Linear(2, 2)
+    record_checkpoint_layout(model)
+    worker.model_runner.get_model = lambda: model
+    with patch.object(gpu_worker, "set_current_vllm_config", nullcontext):
+        worker.reload_weights()
+    assert log == ["reload"]
+
+
 def test_weight_reload_recommits_the_kv_cache_after_a_failed_reload(
     monkeypatch: pytest.MonkeyPatch,
 ):
