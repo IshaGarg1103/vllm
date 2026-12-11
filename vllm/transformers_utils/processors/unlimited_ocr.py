@@ -10,21 +10,23 @@ from vllm.transformers_utils.processors.deepseek_ocr import DeepseekOCRProcessor
 logger = init_logger(__name__)
 
 
-class UnlimitedOCRProcessor(DeepseekOCRProcessor):
-    """DeepseekOCRProcessor variant for Unlimited-OCR.
+class UnlimitedOCR2Processor(DeepseekOCRProcessor):
+    """Preserve page aspect ratios and allow cropping for multi-image input."""
 
-    The only behavioural difference from the base processor is a multi-image
-    safeguard: when more than one image is present, crop ("gundam") mode is
-    disabled.
+    def _prepare_global_view(self, image: Image.Image, cropping: bool) -> Image.Image:
+        return ImageOps.pad(
+            image,
+            (self.base_size, self.base_size),
+            color=tuple(int(x * 255) for x in self.image_transform.mean),
+        )
 
-    Because the effective crop flag then depends on *how many* images are in the
-    request, the per-item processing output is no longer invariant of sibling
-    images. `UnlimitedOCRMultiModalProcessor` accounts for this by bypassing
-    the multimodal processing cache for multi-image requests (see its
-    `_cached_apply_hf_processor`), so the two paths stay consistent.
 
-    DeepSeek-OCR does *not* have this restriction because its `max_crops=6` is
-    small enough to be safe for multi-image use.
+class UnlimitedOCRProcessor(UnlimitedOCR2Processor):
+    """UnlimitedOCR2Processor with crop mode disabled for multi-image input.
+
+    The crop flag then depends on the image count, so
+    `UnlimitedOCRMultiModalProcessor` bypasses the processing cache for
+    multi-image requests.
     """
 
     def tokenize_with_images(
@@ -49,15 +51,4 @@ class UnlimitedOCRProcessor(DeepseekOCRProcessor):
             eos=eos,
             cropping=cropping,
             do_normalize=do_normalize,
-        )
-
-
-class UnlimitedOCR2Processor(DeepseekOCRProcessor):
-    """Preserve page aspect ratios and allow cropping for multi-image input."""
-
-    def _prepare_global_view(self, image: Image.Image, cropping: bool) -> Image.Image:
-        return ImageOps.pad(
-            image,
-            (self.base_size, self.base_size),
-            color=tuple(int(x * 255) for x in self.image_transform.mean),
         )

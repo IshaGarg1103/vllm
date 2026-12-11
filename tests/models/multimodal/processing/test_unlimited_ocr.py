@@ -54,10 +54,9 @@ def test_v2_dummy_layers_preserve_dash_configuration():
     assert text.unlimited_ocr2
 
 
-def test_v2_base_mode_preserves_page_aspect_ratio():
-    config = ModelConfig(
-        model="baidu/Unlimited-OCR-2", max_model_len=4096, enforce_eager=True
-    )
+@pytest.mark.parametrize("model", ["baidu/Unlimited-OCR", "baidu/Unlimited-OCR-2"])
+def test_base_mode_preserves_page_aspect_ratio(model):
+    config = ModelConfig(model=model, max_model_len=4096, enforce_eager=True)
     processor = MULTIMODAL_REGISTRY.create_processor(config)
     hf_processor = processor.info.get_hf_processor()
     image = Image.new("RGB", (384, 768), "red")
